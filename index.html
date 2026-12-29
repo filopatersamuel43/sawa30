@@ -415,6 +415,26 @@ input,select,textarea{font-size:16px!important}
  nav{padding-bottom:max(14px,env(safe-area-inset-bottom))}
  main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 }
+
+/* Dual-profile picker & clearer mobile profile switcher */
+.switch{border-color:#cbd5d0!important;box-shadow:0 1px 4px #16221d12}
+.rose .switch{border-color:#e8bfd2!important}
+.ownerCard{background:#fff;border:1.5px solid var(--edge);border-radius:20px;padding:15px;margin:0 0 14px;box-shadow:0 4px 16px #18231d0a}
+.ownerCardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.ownerCardHead b{font-size:1rem}
+.ownerCardHead small{color:var(--mut);font-size:.82rem}
+.ownerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ownerBtn{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:12px;border-radius:16px;border:1.5px solid var(--edge);background:var(--g);text-align:right;width:100%;min-height:66px}
+.ownerBtn.mCard{background:#f3f9e8;border-color:#c8e78d;color:#1a2b10}
+.ownerBtn.fCard{background:#fff0f6;border-color:#f6c5da;color:#2d0e1c}
+.ownerBtn.active{outline:2.5px solid var(--deep);outline-offset:1px}
+.ownerBtn span.ownerTxt{display:grid;gap:2px;min-width:0}
+.ownerBtn strong{font-size:1.03rem;line-height:1.25}
+.ownerBtn small{font-size:.76rem;color:inherit;opacity:.82;line-height:1.35}
+.dayMeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+@media(max-width:760px){.switch b{max-width:78px!important}}
+@media(max-width:415px){.switch b{max-width:68px!important}.ownerGrid{grid-template-columns:1fr}}
+@media(max-width:365px){.switch b{max-width:62px!important}}
 </style>
 </head>
 <body class="rose">
@@ -444,7 +464,7 @@ const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches |
   setLink('apple-touch-icon','./apple-touch-icon.png',{sizes:'180x180'});
   setLink('manifest','./manifest.webmanifest');
   if('serviceWorker' in navigator){
-   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(r=>r?.update?.()).catch(()=>{}));
   }
  }else{
   setLink('icon',LOGO_URI);
@@ -770,7 +790,7 @@ function defaultSchedPrefs(a){
 }
 function fresh(a){
  return {
-  name:a==='m'?'هو':'هي',
+  name:a==='m'?'فيلو':'هي',
   start:currdate(),
   theme:a==='m'?'lime':'rose',
   themeMigrated:true,
@@ -792,6 +812,7 @@ function fresh(a){
  };
 }
 function upgradeProfile(pr,a){
+ if(a==='m'&&(!pr.name||pr.name==='هو'))pr.name='فيلو';
  if(!pr.themeMigrated){
   if(a==='f'&&(!pr.theme||pr.theme==='iris'))pr.theme='rose';
   pr.themeMigrated=true;
@@ -836,25 +857,38 @@ function save(){
  try{localStorage.setItem(key,JSON.stringify(all));storage=true}catch{storage=false}
  idbPut(all);
 }
+function queryProfile(){
+ try{
+  const q=new URLSearchParams(location.search).get('p');
+  if(q==='m'||q==='philo'||q==='filo')return 'm';
+  if(q==='f'||q==='her')return 'f';
+ }catch{}
+ return null;
+}
 function boot(){
+ const qp=queryProfile();
  let x=null;
  try{x=JSON.parse(localStorage.getItem(key))}catch{storage=false}
  if(x&&x.version===1){
   all=x;
   all.m=upgradeProfile(all.m||fresh('m'),'m');
   all.f=upgradeProfile(all.f||fresh('f'),'f');
+  if(typeof all.ownerPicked!=='boolean')all.ownerPicked=false;
+  if(qp){all.active=qp;all.ownerPicked=true;}
   p=all.active==='m'?'m':'f';
   d=current();
   save();
  }else{
-  all={version:1,m:fresh('m'),f:fresh('f'),active:'f'};
-  p='f';
+  all={version:1,m:fresh('m'),f:fresh('f'),active:qp||'f',ownerPicked:!!qp};
+  p=all.active;
   d=current();
   idbGet().then(saved=>{
    if(saved&&saved.version===1){
     all=saved;
     all.m=upgradeProfile(all.m||fresh('m'),'m');
     all.f=upgradeProfile(all.f||fresh('f'),'f');
+    if(typeof all.ownerPicked!=='boolean')all.ownerPicked=false;
+    if(qp){all.active=qp;all.ownerPicked=true;}
     p=all.active==='m'?'m':'f';
     d=current();
     try{localStorage.setItem(key,JSON.stringify(all));storage=true}catch{}
@@ -1193,7 +1227,7 @@ function header(){
 }
 function dateStrip(){
  const start=d>=29?24:1+Math.floor((d-1)/7)*7;
- return `<div class="datebar"><div class="dayno"><div><h1>${tab==='today'?'اليوم '+d+' <small>من 30</small>':tabs[tab]+' <small>يوم '+d+'</small>'}</h1><div class="dim sub">${ardate()} · الأسبوع ${Math.min(Math.ceil(d/7),5)}${p==='f'?'<span class="roseBadge">🌸 مود بنوتي</span>':''}</div></div>${iconbtn('calendar','cal','تقويم الـ 30 يوم','dateMobile')}</div>
+ return `<div class="datebar"><div class="dayno"><div><h1>${tab==='today'?'اليوم '+d+' <small>من 30</small>':tabs[tab]+' <small>يوم '+d+'</small>'}</h1><div class="dim sub dayMeta"><span>${ardate()} · الأسبوع ${Math.min(Math.ceil(d/7),5)}</span>${p==='f'?'<span class="roseBadge">🌸 مود بنوتي</span>':'<span class="roseBadge">💪 خطة '+esc(prof('m').name)+'</span>'}${btn('profile:'+other(),p==='m'?'🌸 عرض ملفها':'💪 عرض ملف '+esc(prof('m').name),'miniBtn')}</div></div>${iconbtn('calendar','cal','تقويم الـ 30 يوم','dateMobile')}</div>
  <div class="week">${iconbtn('day:'+maxday(start===24?22:start-1),'right','الأسبوع السابق',start===1?'faint':'')}<div class="days">${loop(7).map(v=>{let n=start+v-1;return btn('day:'+n,`<span>${dayName(n)}</span><strong>${n}</strong><i class="${L(n).finish?'finished':workout(n).ex.length?'gymdot':''}"></i>`,n===d?'selected':'',`يوم ${n} · ${dayLabel(workout(n).t)}`,n===d?'aria-current="date"':'')}).join('')}</div>${iconbtn('day:'+maxday(start+7),'left','الأسبوع التالي',start===24?'faint':'')}</div>
  ${btn('calendar',I('cal')+' جدول الشهر','border calBtn')}</div>
  ${!storage?note('العارض ده مش بيسمح بالحفظ. صدّر نسختك من الإعدادات قبل ما تقفل الصفحة.',true):''}${d!==current()?btn('day:'+current(),I('restore',16)+' ارجع لليوم الحالي · '+current(),'text backtoday'):''}`
@@ -1204,7 +1238,7 @@ function hero(){
  const sc=daySchedule();
  return `<section class="hero">
  <div class="heroArt">${fieldLines()}${isGym?`<img src="${bellArt[p]}" alt="">`:`<div class="dial">${w.min?'<strong>'+w.min+'</strong><br>دقيقة':I('moon',59)}</div>`}</div>
- <div class="heroInfo"><div class="eyebrow">${mini(isGym?'train':w.min?'shoe':'moon',isGym?'حديد &nbsp; <bdi>'+w.t+'</bdi>':w.min?'حركة':'استشفاء','badge')}<span>${p==='f'?'🌸 تمرينك اليوم':'تمرين اليوم'}</span></div>
+ <div class="heroInfo"><div class="eyebrow">${mini(isGym?'train':w.min?'shoe':'moon',isGym?'حديد &nbsp; <bdi>'+w.t+'</bdi>':w.min?'حركة':'استشفاء','badge')}<span>${p==='f'?'🌸 تمرينك اليوم':'💪 تمرين '+esc(prof('m').name)+' اليوم'}</span></div>
  <h2>${heading()}</h2>
  <div class="heroMeta">${isGym?mini('time','<bdi>45–60</bdi> دقيقة')+'<i></i>'+mini('list',w.ex.length+' تمارين'):w.min?'سرعة تسمح بالكلام براحة':'يوم من غير حديد'}${sc.workoutTime?`<i></i>${mini('spark',fmtTime(sc.workoutTime))}`:''}</div>
  ${btn('start',I(done?'check':'play',18)+(done?'راجع الحصة':isGym?c.done?'كمّل التمرين':who('ابدأ التمرين','ابدئي التمرين'):w.min?'تفاصيل المشي':'خطة الراحة'),'accent start')}
@@ -1628,7 +1662,17 @@ function iosGuideBody(){
 function backupPanel(){
  return `<p>النسخة دي بتنقل يدويًا بيانات ${esc(prof().name)} بس (تضم الصيام، المواعيد، الأوزان المقترحة، الوجبات والقياسات).</p>${btn('export',I('save')+' تصدير بيانات '+esc(prof().name),'primary wide')}<label class="wide">استيراد ملف محفوظ<input id="importer" type="file" accept="application/json,.json"></label><div id="confirmImport"></div><details><summary>لو العارض ما بيدعمش تحميل الملفات</summary><small>انسخ النص الكامل، والصقه هنا ثم اختار مراجعة.</small><textarea id="transfer" dir="ltr" rows="4"></textarea>${acts(btn('dump','إظهار نسختي','border')+btn('parse','مراجعة النص','border'))}</details>${note('مفيش مزامنة تلقائية بين الأجهزة. استيراد نسخة بيستبدل بيانات صاحبها بعد موافقتك.')}`
 }
-function help(){return `<h3>سوا على الموبايل</h3><p>كل واحد يختار ملفه من فوق («هو» أو «هي»). نسخة «هي» باللون الوردي/البينك مع نظام الصيام المسيحي ومواعيد النوم لحد 12 بالليل، ونسخة «هو» بمواعيد الطابور والعيادة والنبطشيات.</p>
+function ownerPickerBanner(){
+ if(all.ownerPicked)return '';
+ return `<section class="ownerCard" aria-label="اختيار الملف">
+  <div class="ownerCardHead"><b>مين بيستخدم سوا 30 على الموبايل ده؟</b><small>اختار ملفك عشان يتثبّت تلقائيًا (وتقدر تبدّل أي وقت من فوق)</small></div>
+  <div class="ownerGrid">
+   ${btn('pickOwner:m',avatar(false)+`<span class="ownerTxt"><strong>💪 ${esc(prof('m').name)}</strong><small>ثيم ليموني · عيادة ونبطشيات · 2,300 سعر</small></span>`,'ownerBtn mCard'+(p==='m'?' active':''))}
+   ${btn('pickOwner:f',avatar(true)+`<span class="ownerTxt"><strong>🌸 ${esc(prof('f').name)}</strong><small>ثيم وردي · صيام مسيحي · 2,060 سعر</small></span>`,'ownerBtn fCard'+(p==='f'?' active':''))}
+  </div>
+ </section>`;
+}
+function help(){return `<h3>سوا على الموبايل</h3><p>كل واحد يختار ملفه من فوق («فيلو» أو «هي»). نسخة «هي» باللون الوردي/البينك مع نظام الصيام المسيحي ومواعيد النوم لحد 12 بالليل، ونسخة «فيلو» بالثيم الليموني ومواعيد الطابور والعيادة والنبطشيات.</p>
  <h3>الصيام، الأشكال، والأوزان</h3><p>تقدروا تغيّروا نظام الصيام لأي ملف أو لأي يوم أو لأي وجبة، وتختاروا من بدائل سريعة لكل وجبة (فول، طعمية فرن، كشري، سمك، عدس، حمص...). وفي التمرين تقدروا تبدّلوا شكل التمرين لنفس العضلة بضغطة، وتعدّلوا الأوزان المقترحة وتحفظوها.</p>
  <details><summary>أساس الحسابات</summary><p>حسابات السعرات مبنية على متوسطات FoodData Central وجداول تركيب الأغذية المصرية. التقديرات الرياضية إرشادية ومرتبطة بمبدأ التكرارات المتبقية (2–4 تكرارات قبل الفشل) وسلامة الكتف.</p></details>${acts(btn('iosguide','📱 تثبيت على الآيفون','border')+btn('backup','نقل السجل','text'))}`}
 
@@ -1637,7 +1681,7 @@ function paint(scroll=false){
  document.body.className=t+(prof().compact?' compact':'');
  const tc=document.querySelector('meta[name="theme-color"]');
  if(tc)tc.setAttribute('content',t==='rose'?'#fffafd':'#ffffff');
- $('#app').innerHTML=header()+`<main class="wrap">${iosBanner()}${dateStrip()}${({today:todayPage,meals:mealPage,train:trainingPage,kitchen:kitchenPage,stats:progressPage})[tab]()}<footer>${btn('iosguide','📱 الآيفون','text')}${btn('help',I('info',17)+' الخصوصية','text')}${btn('weeksched','جدول السبت للجمعة','text')}${btn('backup',storage?'محفوظ تلقائيًا':'التخزين غير متاح','text')}</footer></main>`;
+ $('#app').innerHTML=header()+`<main class="wrap">${ownerPickerBanner()}${iosBanner()}${dateStrip()}${({today:todayPage,meals:mealPage,train:trainingPage,kitchen:kitchenPage,stats:progressPage})[tab]()}<footer>${btn('iosguide','📱 الآيفون','text')}${btn('help',I('info',17)+' الخصوصية','text')}${btn('weeksched','جدول السبت للجمعة','text')}${btn('backup',storage?'محفوظ تلقائيًا':'التخزين غير متاح','text')}</footer></main>`;
  if(scroll)window.scrollTo(0,0)
 }
 function show(type,title,body){
@@ -1686,7 +1730,8 @@ function act(v){
  const [action,b,c,e4]=v.split(':'),i=+b,j=+c,log=L(),pr=prof();
  switch(action){
  case 'tab':go(b);break;
- case 'profile':if(p!==b){hide();stopTimer();p=b;all.active=b;save();go(tab,d)}break;
+ case 'pickOwner':hide();stopTimer();p=b;all.active=b;all.ownerPicked=true;save();go(tab,d);toast('أهلاً يا '+prof(b).name+'! اتثبّت ملفك على الجهاز ده');break;
+ case 'profile':all.ownerPicked=true;if(p!==b){hide();stopTimer();p=b;all.active=b;save();go(tab,d)}else{save();paint()}break;
  case 'calendar':show(v,'جدول الـ 30 يوم',monthView());break;
  case 'day':go(tab,i);break;
  case 'entry':go('today',i);break;
