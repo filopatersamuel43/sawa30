@@ -1,0 +1,27 @@
+{
+  "name": "سوا 30 | الأكل والتمرين",
+  "short_name": "سوا 30",
+  "description": "جدول تمرين وأكل وصيام مسيحي ومواعيد يومية ونوم وأوزان مقترحة للاتنين.",
+  "lang": "ar-EG",
+  "dir": "rtl",
+  "start_url": "./?pwa=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#fdf5f8",
+  "background_color": "#fdf5f8",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
